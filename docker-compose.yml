@@ -1,0 +1,93 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: huoxi_db
+    environment:
+      POSTGRES_USER: root
+      POSTGRES_PASSWORD: rootpassword
+      POSTGRES_DB: huoxibaochengxiang
+      TZ: Asia/Shanghai
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+      - db_data:/var/lib/postgresql/data
+    restart: unless-stopped
+    networks:
+      - app-network
+
+  minio:
+    image: minio/minio
+    container_name: huoxi_minio
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadminpassword
+      TZ: Asia/Shanghai
+    command: server /data --console-address ":9091"
+    ports:
+      - "9000:9000"
+      - "9091:9091"
+    volumes:
+      - minio_data:/data
+    restart: unless-stopped
+    networks:
+      - app-network
+
+  python-service:
+    build:
+      context: ./python_service
+      dockerfile: Dockerfile
+    container_name: huoxi_python_service
+    ports:
+      - "8001:8001"
+    restart: unless-stopped
+    networks:
+      - app-network
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: huoxi_backend
+    environment:
+      - DATABASE_URL=postgresql://root:rootpassword@db:5432/huoxibaochengxiang?schema=public
+      - MINIO_ENDPOINT=minio
+      - MINIO_PORT=9000
+      - MINIO_USE_SSL=false
+      - MINIO_ACCESS_KEY=minioadmin
+      - MINIO_SECRET_KEY=minioadminpassword
+      - PYTHON_SERVICE_URL=http://python-service:8001
+      - JWT_SECRET=supersecretjwtkey_huoxi
+      - TZ=Asia/Shanghai
+    ports:
+      - "3001:3000"
+    depends_on:
+      - db
+      - minio
+      - python-service
+    restart: unless-stopped
+    networks:
+      - app-network
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: huoxi_frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+    networks:
+      - app-network
+
+volumes:
+  db_data:
+  minio_data:
+
+networks:
+  app-network:
+    driver: bridge

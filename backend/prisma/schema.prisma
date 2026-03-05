@@ -1,0 +1,86 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "linux-musl", "linux-musl-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id         Int        @id @default(autoincrement())
+  username   String     @unique @db.VarChar(255)
+  email      String     @unique @db.VarChar(255)
+  password   String     @db.VarChar(255)
+  role       String     @default("研究员") @db.VarChar(50)
+  created_at DateTime?  @default(now()) @db.Timestamptz(6)
+  AuditLog   AuditLog[]
+
+  @@map("users")
+}
+
+model Experiment {
+  id                 Int                @id @default(autoincrement())
+  drug_name          String             @db.VarChar(255)
+  concentration      Decimal            @db.Decimal(10, 2)
+  concentration_unit String?            @default("μM") @db.VarChar(50)
+  organoid_type      String             @db.VarChar(255)
+  start_time         DateTime?          @db.Timestamptz(6)
+  end_time           DateTime?          @db.Timestamptz(6)
+  status             String?            @default("未启动") @db.VarChar(50)
+  created_at         DateTime?          @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime?          @default(now()) @db.Timestamptz(6)
+  Image              Image[]
+  ToxicityAnalysis   ToxicityAnalysis[]
+  ToxicityData       ToxicityData[]
+
+  @@map("experiments")
+}
+
+model Image {
+  id            Int         @id @default(autoincrement())
+  experiment_id Int?
+  channel       String      @db.VarChar(100)
+  file_path     String      @db.VarChar(500)
+  capture_time  DateTime    @db.Timestamptz(6)
+  created_at    DateTime?   @default(now()) @db.Timestamptz(6)
+  Experiment    Experiment? @relation(fields: [experiment_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@map("images")
+}
+
+model ToxicityData {
+  id               Int         @id @default(autoincrement())
+  experiment_id    Int?
+  time_point_hours Decimal     @db.Decimal(10, 2)
+  survival_rate    Decimal     @db.Decimal(5, 2)
+  apoptosis_rate   Decimal     @db.Decimal(5, 2)
+  calculated_at    DateTime?   @default(now()) @db.Timestamptz(6)
+  Experiment       Experiment? @relation(fields: [experiment_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@map("toxicity_data")
+}
+
+model ToxicityAnalysis {
+  id             Int         @id @default(autoincrement())
+  experiment_id  Int?
+  ic50_value     Decimal?    @db.Decimal(10, 4)
+  ec50_value     Decimal?    @db.Decimal(10, 4)
+  toxicity_index String?     @db.VarChar(50)
+  analyzed_at    DateTime?   @default(now()) @db.Timestamptz(6)
+  Experiment     Experiment? @relation(fields: [experiment_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@map("toxicity_analysis")
+}
+
+model AuditLog {
+  id        Int       @id @default(autoincrement())
+  user_id   Int?
+  action    String    @db.VarChar(255)
+  details   String?
+  timestamp DateTime? @default(now()) @db.Timestamptz(6)
+  User      User?     @relation(fields: [user_id], references: [id], onDelete: SetNull, onUpdate: NoAction)
+
+  @@map("audit_logs")
+}
